@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NeuroDoc AI — Enterprise Document Intelligence Platform</title>
+<meta name="description" content="Hybrid RAG, neural reranking, explainable AI and LLM evaluation for enterprise document intelligence." />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      fontFamily: {
+        display: ['Outfit','sans-serif'],
+        sans: ['"Plus Jakarta Sans"','sans-serif'],
+        mono: ['"JetBrains Mono"','monospace'],
+      },
+      colors: {
+        obsidian: '#090D16',
+        slateDeep: '#0F172A',
+        cyanx: { DEFAULT: '#06B6D4', light: '#22D3EE' },
+        violetx: { DEFAULT: '#8B5CF6', light: '#A855F7' },
+        emeraldx: { DEFAULT: '#10B981', light: '#34D399' },
+        amberx: '#F59E0B',
+        rosex: '#F43F5E',
+      },
+      keyframes: {
+        floaty: { '0%,100%': { transform: 'translateY(0)' }, '50%': { transform: 'translateY(-10px)' } },
+        meshshift: { '0%,100%': { transform: 'translate3d(0,0,0) scale(1)' }, '50%': { transform: 'translate3d(4%,-4%,0) scale(1.15)' } },
+        borderpulse: { '0%,100%': { boxShadow: '0 0 0 0 rgba(34,211,238,.45)' }, '50%': { boxShadow: '0 0 34px 6px rgba(139,92,246,.35)' } },
+        shimmer: { '100%': { transform: 'translateX(100%)' } },
+        popin: { '0%': { opacity: 0, transform: 'translateY(14px) scale(.98)' }, '100%': { opacity: 1, transform: 'none' } },
+        scan: { '0%': { transform: 'translateY(-100%)' }, '100%': { transform: 'translateY(400%)' } },
+        spin3: { to: { transform: 'rotate(360deg)' } },
+      },
+      animation: {
+        floaty: 'floaty 6s ease-in-out infinite',
+        meshshift: 'meshshift 18s ease-in-out infinite',
+        borderpulse: 'borderpulse 2.4s ease-in-out infinite',
+        shimmer: 'shimmer 1.6s infinite',
+        popin: 'popin .5s cubic-bezier(.2,.9,.3,1.2) both',
+        scan: 'scan 3.2s linear infinite',
+        spin3: 'spin3 3s linear infinite',
+      }
+    }
+  }
+}
+</script>
+<style>
+  html,body{background:#090D16;color:#E2E8F0}
+  ::-webkit-scrollbar{width:9px;height:9px}
+  ::-webkit-scrollbar-thumb{background:linear-gradient(#22D3EE,#8B5CF6);border-radius:9px}
+  ::-webkit-scrollbar-track{background:#0B1120}
+  .glass{background:linear-gradient(160deg,rgba(30,41,59,.72),rgba(9,13,22,.66));backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.10);box-shadow:0 24px 70px -28px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.07);border-radius:1.15rem;position:relative}
+  .glow-cyan{box-shadow:0 0 28px -6px rgba(34,211,238,.55)}
+  .glow-violet{box-shadow:0 0 28px -6px rgba(168,85,247,.55)}
+  .lift{transition:transform .35s cubic-bezier(.2,.9,.3,1.2), box-shadow .35s}
+  .lift:hover{transform:translateY(-5px) scale(1.012);box-shadow:0 26px 60px -22px rgba(34,211,238,.55)}
+  .grad-text{background:linear-gradient(92deg,#22D3EE,#A855F7 45%,#34D399);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .neon-ring{position:relative}
+  .neon-ring::before{content:'';position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(120deg,#22D3EE,#8B5CF6,#34D399,#F59E0B);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.6;pointer-events:none}
+  .skel{position:relative;overflow:hidden;background:rgba(148,163,184,.12)}
+  .skel::after{content:'';position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);animation:shimmer 1.6s infinite}
+  .tw-cursor::after{content:'▌';color:#22D3EE;animation:borderpulse 1s infinite}
+  .dashzone{background-image:repeating-linear-gradient(90deg,#22D3EE 0 14px,transparent 14px 28px),repeating-linear-gradient(180deg,#8B5CF6 0 14px,transparent 14px 28px),repeating-linear-gradient(90deg,#34D399 0 14px,transparent 14px 28px),repeating-linear-gradient(180deg,#22D3EE 0 14px,transparent 14px 28px);background-size:100% 2px,2px 100%,100% 2px,2px 100%;background-position:0 0,100% 0,0 100%,0 0;background-repeat:no-repeat;animation:dash 1.4s linear infinite}
+  @keyframes dash{to{background-position:28px 0,100% 28px,-28px 100%,0 -28px}}
+  .chip{transition:all .25s}
+  .chip:hover{transform:translateY(-2px);box-shadow:0 8px 24px -8px rgba(34,211,238,.7)}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body class="font-sans antialiased overflow-x-hidden">
+
+<!-- animated mesh background -->
+<div class="fixed inset-0 -z-10 overflow-hidden">
+  <div class="absolute -top-40 -left-32 h-[46rem] w-[46rem] rounded-full bg-cyanx/20 blur-[140px] animate-meshshift"></div>
+  <div class="absolute top-1/3 -right-40 h-[42rem] w-[42rem] rounded-full bg-violetx/20 blur-[150px] animate-meshshift" style="animation-delay:-6s"></div>
+  <div class="absolute -bottom-52 left-1/3 h-[40rem] w-[40rem] rounded-full bg-emeraldx/15 blur-[150px] animate-meshshift" style="animation-delay:-11s"></div>
+  <div class="absolute inset-0 opacity-[.15]" style="background-image:linear-gradient(rgba(148,163,184,.35) 1px,transparent 1px),linear-gradient(90deg,rgba(148,163,184,.35) 1px,transparent 1px);background-size:56px 56px"></div>
+</div>
+
+<!-- AUTH MODAL -->
+<div id="auth" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-obsidian/85 backdrop-blur-md">
+  <canvas id="particles" class="absolute inset-0 h-full w-full"></canvas>
+  <div class="glass neon-ring relative w-full max-w-md p-8 animate-popin">
+    <div class="flex items-center gap-3">
+      <div class="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-cyanx to-violetx font-display text-lg font-black text-white glow-cyan">N</div>
+      <div>
+        <h1 class="font-display text-xl font-black grad-text">NeuroDoc AI</h1>
+        <p class="text-xs text-slate-400">Hybrid RAG · Neural Reranking · XAI</p>
+      </div>
+    </div>
+    <div class="mt-6 grid grid-cols-2 gap-1 rounded-xl bg-white/5 p-1 text-sm">
+      <button data-authtab="in" class="authtab rounded-lg py-2 font-semibold">Sign In</button>
+      <button data-authtab="up" class="authtab rounded-lg py-2 font-semibold">Register</button>
+    </div>
+    <div class="mt-5 space-y-3">
+      <input id="email" value="admin@enterprise.ai" class="w-full rounded-xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none focus:border-cyanx/60" placeholder="Corporate email">
+      <input id="pwd" type="password" value="Admin@123" class="w-full rounded-xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none focus:border-violetx/60" placeholder="Password">
+      <button onclick="login()" class="w-full rounded-xl bg-gradient-to-r from-cyanx via-violetx to-emeraldx py-3 font-display font-bold text-white animate-borderpulse">Enter Platform</button>
+    </div>
+    <p class="mt-5 text-center text-[11px] uppercase tracking-widest text-slate-500">Demo quick login</p>
+    <div class="mt-2 flex justify-center gap-2">
+      <button onclick="quick('admin')" class="chip rounded-full border border-amberx/40 bg-amberx/10 px-4 py-2 text-xs font-semibold text-amberx">👑 Admin</button>
+      <button onclick="quick('user')" class="chip rounded-full border border-cyanx/40 bg-cyanx/10 px-4 py-2 text-xs font-semibold text-cyanx-light">👤 Employee User</button>
+    </div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" hidden>
+  <!-- NAVBAR -->
+  <header class="sticky top-0 z-40 border-b border-white/10 bg-slate-950/70 backdrop-blur-xl">
+    <div class="flex items-center gap-4 px-4 py-3">
+      <button onclick="toggleSidebar()" class="rounded-lg border border-white/10 p-2 text-slate-300 hover:text-cyanx-light">☰</button>
+      <div class="flex items-center gap-2">
+        <div class="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-cyanx to-violetx font-display font-black text-white">N</div>
+        <span class="hidden font-display text-lg font-extrabold grad-text sm:block">NeuroDoc AI</span>
+      </div>
+      <div class="hidden items-center gap-2 rounded-full border border-emeraldx/30 bg-emeraldx/10 px-3 py-1.5 text-xs font-semibold text-emeraldx-light lg:flex">
+        <span class="h-2 w-2 animate-ping rounded-full bg-emeraldx"></span>Hybrid Engine: Active (BM25 + Qdrant)
+      </div>
+      <div class="ml-auto flex flex-1 items-center justify-end gap-3">
+        <button onclick="openPalette()" class="hidden w-72 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-left text-xs text-slate-400 hover:border-cyanx/50 md:flex">
+          <span>🔎</span><span class="flex-1">Search documents, chunks, models…</span><kbd class="rounded bg-white/10 px-1.5 py-0.5 font-mono">⌘K</kbd>
+        </button>
+        <div class="relative">
+          <button onclick="toggleBell()" class="rounded-lg border border-white/10 p-2 hover:border-violetx/50">🔔</button>
+          <span class="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-rosex text-[10px] font-bold text-white">4</span>
+          <div id="bell" hidden class="glass absolute right-0 mt-2 w-80 p-3 animate-popin">
+            <p class="mb-2 text-xs font-bold uppercase tracking-widest text-slate-400">Live audit log</p>
+            <div id="bellList" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 py-1 pl-1 pr-3">
+          <img id="avatar" class="h-7 w-7 rounded-full" alt="avatar" src="https://api.dicebear.com/7.x/bottts-neutral/svg?seed=admin">
+          <span id="userName" class="text-xs font-semibold">Admin</span>
+        </div>
+      </div>
+    </div>
+    <div class="h-px w-full bg-gradient-to-r from-transparent via-cyanx/60 to-transparent"></div>
+  </header>
+
+  <div class="flex">
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="sticky top-[61px] z-30 hidden h-[calc(100vh-61px)] w-64 shrink-0 overflow-y-auto border-r border-white/10 bg-slate-950/50 p-3 backdrop-blur-xl md:block">
+      <nav id="nav" class="space-y-1"></nav>
+      <div class="glass mt-5 p-3 text-[11px] text-slate-400">
+        <p class="font-display font-bold text-slate-200">Cluster Health</p>
+        <div class="mt-2 space-y-2">
+          <div><div class="flex justify-between"><span>Qdrant</span><span class="font-mono text-emeraldx-light">98%</span></div><div class="mt-1 h-1.5 rounded bg-white/10"><div class="h-1.5 w-[98%] rounded bg-gradient-to-r from-emeraldx to-cyanx"></div></div></div>
+          <div><div class="flex justify-between"><span>GPU Reranker</span><span class="font-mono text-violetx">76%</span></div><div class="mt-1 h-1.5 rounded bg-white/10"><div class="h-1.5 w-[76%] rounded bg-gradient-to-r from-violetx to-cyanx"></div></div></div>
+          <div><div class="flex justify-between"><span>LLM Pool</span><span class="font-mono text-amberx">61%</span></div><div class="mt-1 h-1.5 rounded bg-white/10"><div class="h-1.5 w-[61%] rounded bg-gradient-to-r from-amberx to-rosex"></div></div></div>
+        </div>
+      </div>
+    </aside>
+
+    <main id="view" class="min-h-[calc(100vh-61px)] w-full min-w-0 flex-1 overflow-x-hidden p-3 sm:p-4 md:p-7"></main>
+  </div>
+</div>
+
+<!-- COMMAND PALETTE -->
+<div id="palette" hidden class="fixed inset-0 z-50 flex items-start justify-center bg-obsidian/80 p-4 pt-28 backdrop-blur-sm" onclick="if(event.target===this)closePalette()">
+  <div class="glass neon-ring w-full max-w-xl p-3 animate-popin">
+    <input id="pq" oninput="renderPalette()" class="w-full rounded-xl border border-white/10 bg-slate-950/70 px-4 py-3 text-sm outline-none focus:border-cyanx/60" placeholder="Jump to module, document or model…">
+    <div id="plist" class="mt-2 max-h-72 space-y-1 overflow-y-auto"></div>
+  </div>
+</div>
+
+<script>
+/* ============ API CLIENT (FastAPI + mock fallback) ============ */
+const API_BASE = 'http://localhost:8000/api/v1';
+const store = { token: localStorage.getItem('nd_token') || null, user: null, online: false };
+async function api(path, { method='GET', body, timeout=2500 } = {}) {
+  const ctrl = new AbortController(); const t = setTimeout(()=>ctrl.abort(), timeout);
+  try {
+    const res = await fetch(API_BASE + path, {
+      method, signal: ctrl.signal,
+      headers: { 'Content-Type':'application/json', ...(store.token ? { Authorization:`Bearer ${store.token}` } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!res.ok) throw new Error(res.status);
+    store.online = true; return await res.json();
+  } catch (e) { store.online = false; return MOCK[path.split('?')[0]] ?? mockFor(path, body); }
+  finally { clearTimeout(t); }
+}
+const MOCK = {
+  '/admin/analytics': { documents: 1284, chunks: 96430, queries: 41827, latency: 42.5, faithfulness: 94.8, model: 'RandomForest (F1: 0.94)' },
+};
+function mockFor(path, body) { return { ok: true, path, echo: body ?? null, mocked: true }; }
+
+/* ============ DATA ============ */
+const CATS = [
+  { name:'HR', v: 312, c:'#22D3EE' }, { name:'Finance', v: 268, c:'#A855F7' },
+  { name:'Legal', v: 214, c:'#34D399' }, { name:'Technical', v: 198, c:'#F59E0B' },
+  { name:'Policy', v: 164, c:'#F43F5E' }, { name:'Research', v: 128, c:'#38BDF8' },
+];
+const STAGES = [
+  { n:'BM25 Sparse', ms:1.2, c:'#22D3EE' }, { n:'Qdrant Dense', ms:4.8, c:'#8B5CF6' },
+  { n:'Alpha Fusion', ms:0.4, c:'#34D399' }, { n:'Cross-Encoder', ms:18.2, c:'#F59E0B' },
+  { n:'LLM Synthesis', ms:17.9, c:'#F43F5E' },
+];
+let DOCS = [
+  { id:'DOC-1041', title:'Global Employee Handbook 2026.pdf', cat:'HR', dept:'People Ops', type:'PDF', pages:84, chunks:412, ocr:'Native Text', conf:0.97, size:'4.2 MB', prog:100 },
+  { id:'DOC-1042', title:'Q3 Consolidated Financials.xlsx', cat:'Finance', dept:'Controlling', type:'XLSX', pages:26, chunks:188, ocr:'Parsed Grid', conf:0.93, size:'1.8 MB', prog:100 },
+  { id:'DOC-1043', title:'Master Services Agreement — Acme.docx', cat:'Legal', dept:'Legal', type:'DOCX', pages:38, chunks:274, ocr:'Native Text', conf:0.95, size:'920 KB', prog:100 },
+  { id:'DOC-1044', title:'Zero Trust Security Standard.pdf', cat:'Policy', dept:'InfoSec', type:'PDF', pages:52, chunks:331, ocr:'OCR Applied', conf:0.91, size:'6.1 MB', prog:100 },
+  { id:'DOC-1045', title:'Vector Retrieval Benchmark Notes.txt', cat:'Research', dept:'AI Lab', type:'TXT', pages:12, chunks:96, ocr:'Native Text', conf:0.88, size:'210 KB', prog:100 },
+  { id:'DOC-1046', title:'Scanned Vendor Invoices Batch 44.png', cat:'Finance', dept:'Procurement', type:'IMG', pages:18, chunks:104, ocr:'OCR Applied', conf:0.79, size:'11.4 MB', prog:72 },
+  { id:'DOC-1047', title:'Kubernetes Platform Runbook.pdf', cat:'Technical', dept:'Platform', type:'PDF', pages:64, chunks:389, ocr:'Native Text', conf:0.96, size:'3.3 MB', prog:100 },
+];
+const ENTITIES = [
+  { t:'Person', v:'Priya Raghavan', c:'#22D3EE' }, { t:'Org', v:'Acme Industries', c:'#A855F7' },
+  { t:'Location', v:'Bengaluru, IN', c:'#34D399' }, { t:'Date', v:'2026-03-31', c:'#F59E0B' },
+  { t:'Money', v:'$4.28M', c:'#F43F5E' }, { t:'Email', v:'priya.r@enterprise.com', c:'#38BDF8' },
+  { t:'Phone', v:'+91 98450 22110', c:'#FB7185' }, { t:'Company', v:'NeuroDoc Labs', c:'#C084FC' },
+  { t:'Product', v:'Qdrant Cluster v1.9', c:'#2DD4BF' }, { t:'Dept', v:'People Operations', c:'#FBBF24' },
+];
+const MODELS = [
+  { m:'Logistic Regression', a:.881, p:.874, r:.869, f:.871, l:'2.1 ms' },
+  { m:'Random Forest', a:.942, p:.939, r:.941, f:.940, l:'6.8 ms' },
+  { m:'XGBoost', a:.951, p:.948, r:.944, f:.946, l:'8.4 ms' },
+  { m:'LightGBM', a:.948, p:.945, r:.942, f:.943, l:'5.9 ms' },
+  { m:'DistilBERT', a:.967, p:.964, r:.961, f:.962, l:'34.7 ms' },
+];
+const AUDIT = [
+  ['🟢','Hybrid query executed by admin@enterprise.com','12s ago'],
+  ['📥','DOC-1046 OCR pipeline reached 72%','48s ago'],
+  ['🛡️','PII redaction applied to 3 chunks','2m ago'],
+  ['⚡','Cross-encoder reranker warm-started on GPU-1','5m ago'],
+];
+const MODULES = [
+  ['dashboard','📊','Executive Analytics'], ['documents','🗂️','Document Hub'],
+  ['inspector','🔬','Intelligence Inspector'], ['chat','💬','Hybrid RAG Studio'],
+  ['search','🧭','Search Playground'], ['summarize','📝','Summarize & Diff'],
+  ['ml','🧪','ML Lab & SHAP'], ['eval','🎯','RAG Evaluation'],
+];
+
+/* ============ HELPERS ============ */
+const $ = s => document.querySelector(s);
+const el = (h) => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstElementChild; };
+const card = (inner, cls='') => `<div class="glass lift p-5 ${cls}">${inner}</div>`;
+const pill = (txt, color) => `<span class="rounded-full border px-2.5 py-1 text-[11px] font-semibold" style="border-color:${color}55;background:${color}18;color:${color}">${txt}</span>`;
+const monoPill = (txt,color) => `<span class="rounded-md border px-2 py-0.5 font-mono text-[11px]" style="border-color:${color}55;background:${color}18;color:${color}">${txt}</span>`;
+const title = (t, s) => `<div class="mb-7"><span class="kicker">◈ NeuroDoc Intelligence</span>
+  <h2 class="mt-3 font-display text-2xl sm:text-4xl font-extrabold grad-text">${t}</h2>
+  <p class="mt-2 max-w-2xl text-sm text-slate-400">${s}</p>
+  <div class="divider mt-4"></div></div>`;
+const rand = (a,b)=>a+Math.random()*(b-a);
+
+function sparkline(color, seed=7){
+  let pts=[], y=50;
+  for(let i=0;i<24;i++){ y += rand(-14,15); y=Math.max(8,Math.min(58,y)); pts.push(`${i*(120/23)},${64-y}`); }
+  const id='g'+Math.random().toString(36).slice(2,7);
+  return `<svg viewBox="0 0 120 64" class="h-12 w-full"><defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity=".55"/><stop offset="100%" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+  <polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" style="filter:drop-shadow(0 0 6px ${color})"/>
+  <polygon points="${pts.join(' ')} 120,64 0,64" fill="url(#${id})"/></svg>`;
+}
+function gauge(pct, color='#34D399', label='Faithfulness'){
+  const r=52, c=2*Math.PI*r, off=c*(1-pct/100);
+  return `<svg viewBox="0 0 140 140" class="h-36 w-36"><circle cx="70" cy="70" r="${r}" fill="none" stroke="rgba(148,163,184,.15)" stroke-width="12"/>
+  <circle cx="70" cy="70" r="${r}" fill="none" stroke="${color}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 70 70)" style="filter:drop-shadow(0 0 10px ${color})"/>
+  <text x="70" y="66" text-anchor="middle" fill="#fff" font-size="26" font-family="Outfit" font-weight="800">${pct}%</text>
+  <text x="70" y="88" text-anchor="middle" fill="#94A3B8" font-size="11">${label}</text></svg>`;
+}
+function donut(data){
+  const total = data.reduce((s,d)=>s+d.v,0); let acc=0; const r=54,c=2*Math.PI*r;
+  const arcs = data.map(d=>{ const frac=d.v/total; const seg=`<circle cx="70" cy="70" r="${r}" fill="none" stroke="${d.c}" stroke-width="18" stroke-dasharray="${c*frac-2} ${c}" stroke-dashoffset="${-c*acc}" transform="rotate(-90 70 70)" style="filter:drop-shadow(0 0 6px ${d.c})"/>`; acc+=frac; return seg;}).join('');
+  return `<svg viewBox="0 0 140 140" class="h-44 w-44">${arcs}<text x="70" y="68" text-anchor="middle" fill="#fff" font-size="20" font-family="Outfit" font-weight="800">${total}</text><text x="70" y="86" text-anchor="middle" fill="#94A3B8" font-size="10">DOCS</text></svg>`;
+}
+function radar(vals){
+  const labels=['Ctx Precision','Ctx Recall','Faithfulness','Answer Relevancy'];
+  const cx=130,cy=120,R=88; const ang=i=>(-Math.PI/2)+i*(2*Math.PI/4);
+  const pt=(i,f)=>[cx+Math.cos(ang(i))*R*f, cy+Math.sin(ang(i))*R*f];
+  const rings=[.25,.5,.75,1].map(f=>`<polygon points="${[0,1,2,3].map(i=>pt(i,f).join(',')).join(' ')}" fill="none" stroke="rgba(148,163,184,.22)"/>`).join('');
+  const poly=`<polygon points="${vals.map((v,i)=>pt(i,v).join(',')).join(' ')}" fill="rgba(34,211,238,.22)" stroke="#22D3EE" stroke-width="2.5" style="filter:drop-shadow(0 0 10px #22D3EE)"/>`;
+  const dots=vals.map((v,i)=>{const[a,b]=pt(i,v);return `<circle cx="${a}" cy="${b}" r="4" fill="#A855F7"/>`}).join('');
+  const txt=labels.map((l,i)=>{const[a,b]=pt(i,1.22);return `<text x="${a}" y="${b}" text-anchor="middle" fill="#94A3B8" font-size="10">${l}</text>`}).join('');
+  return `<svg viewBox="0 0 260 250" class="h-64 w-full">${rings}${poly}${dots}${txt}</svg>`;
+}
+
+/* ============ AUTH ============ */
+document.querySelectorAll('.authtab').forEach((b,i)=>{
+  b.onclick=()=>{document.querySelectorAll('.authtab').forEach(x=>x.className='authtab rounded-lg py-2 font-semibold text-slate-400');
+    b.className='authtab rounded-lg bg-gradient-to-r from-cyanx/30 to-violetx/30 py-2 font-semibold text-white glow-cyan';};
+  if(i===0) b.click();
+});
+function quick(role){
+  $('#email').value = role==='admin' ? 'admin@enterprise.ai' : 'user@enterprise.ai';
+  $('#pwd').value = role==='admin' ? 'Admin@123' : 'User@123';
+  login(role);
+}
+async function login(role='admin'){
+  const em = $('#email').value;
+  const pw = $('#pwd').value;
+  try {
+    const res = await api('/auth/login', { method:'POST', body:{ email: em, password: pw } });
+    store.token = res.access_token || res.token || 'demo.jwt.token';
+    localStorage.setItem('nd_token', store.token);
+    store.user = res.user || { full_name: role==='admin' ? 'Admin' : 'Employee User', role };
+    $('#userName').textContent = store.user.full_name || (role==='admin' ? 'Admin' : 'Employee User');
+    $('#avatar').src = `https://api.dicebear.com/7.x/bottts-neutral/svg?seed=${role}`;
+    $('#auth').hidden = true; $('#app').hidden = false; go('dashboard');
+  } catch(e) {
+    toastMsg('⚠️ Authentication error: ' + e.message, '#F43F5E');
+  }
+}
+
+/* particles */
+(function(){
+  const cv=$('#particles'), ctx=cv.getContext('2d'); let ps=[];
+  function size(){ cv.width=innerWidth; cv.height=innerHeight; }
+  size(); addEventListener('resize',size);
+  for(let i=0;i<90;i++) ps.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,vx:rand(-.4,.4),vy:rand(-.4,.4),r:rand(.7,2.4),c:['#22D3EE','#A855F7','#34D399','#F59E0B'][i%4]});
+  (function loop(){ if($('#auth').hidden) return; ctx.clearRect(0,0,cv.width,cv.height);
+    ps.forEach((p,i)=>{p.x+=p.vx;p.y+=p.vy; if(p.x<0||p.x>cv.width)p.vx*=-1; if(p.y<0||p.y>cv.height)p.vy*=-1;
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fillStyle=p.c;ctx.shadowBlur=12;ctx.shadowColor=p.c;ctx.fill();
+      for(let j=i+1;j<ps.length;j++){const q=ps[j],d=Math.hypot(p.x-q.x,p.y-q.y); if(d<110){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.strokeStyle='rgba(34,211,238,'+(1-d/110)*.16+')';ctx.lineWidth=.6;ctx.shadowBlur=0;ctx.stroke();}}});
+    requestAnimationFrame(loop);})();
+})();
+
+/* ============ NAV ============ */
+let current='dashboard';
+function renderNav(){
+  $('#nav').innerHTML = MODULES.map(([k,i,l])=>`
+    <button onclick="go('${k}')" class="group relative flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${current===k?'bg-gradient-to-r from-cyanx/20 to-violetx/20 text-white glow-cyan':'text-slate-400 hover:bg-white/5 hover:text-white'}">
+      ${current===k?'<span class="absolute left-0 h-6 w-1 rounded-r bg-gradient-to-b from-cyanx to-violetx"></span>':''}
+      <span class="text-base">${i}</span><span class="font-semibold">${l}</span></button>`).join('');
+}
+function toggleSidebar(){ $('#sidebar').classList.toggle('hidden'); }
+function toggleBell(){ $('#bell').hidden = !$('#bell').hidden; }
+$('#bellList').innerHTML = AUDIT.map(([i,t,ts])=>`<div class="flex gap-2 rounded-lg border border-white/5 bg-white/5 p-2"><span>${i}</span><div><p class="text-slate-200">${t}</p><p class="font-mono text-[10px] text-slate-500">${ts}</p></div></div>`).join('');
+
+function go(key){ current=key; renderNav(); const v=$('#view'); v.innerHTML=`<div class="animate-popin">${VIEWS[key]()}</div>`; (AFTER[key]||(()=>{}))(); v.scrollTo(0,0); closePalette(); }
+
+/* ============ PALETTE ============ */
+function openPalette(){ $('#palette').hidden=false; $('#pq').value=''; renderPalette(); $('#pq').focus(); }
+function closePalette(){ $('#palette').hidden=true; }
+function renderPalette(){
+  const q=($('#pq').value||'').toLowerCase();
+  const items=[...MODULES.map(([k,i,l])=>({k,label:`${i} ${l}`,go:()=>go(k)})), ...DOCS.map(d=>({k:d.id,label:`📄 ${d.title}`,go:()=>{inspectId=d.id;go('inspector');}}))]
+    .filter(x=>x.label.toLowerCase().includes(q)).slice(0,8);
+  $('#plist').innerHTML = items.map((x,i)=>`<button data-i="${i}" class="pitem w-full rounded-lg px-3 py-2 text-left text-sm text-slate-300 hover:bg-white/10 hover:text-white">${x.label}</button>`).join('') || '<p class="p-3 text-sm text-slate-500">No matches</p>';
+  document.querySelectorAll('.pitem').forEach(b=>b.onclick=()=>items[+b.dataset.i].go());
+}
+addEventListener('keydown', e=>{ if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPalette();} if(e.key==='Escape')closePalette(); });
+
+/* ============ VIEWS ============ */
+const VIEWS = {};
+const AFTER = {};
+
+/* --- 1. DASHBOARD --- */
+VIEWS.dashboard = () => {
+  const kpis = [
+    { t:'Total Documents', v:'1,284', s:'PDF 612 · DOCX 288 · XLSX 176 · IMG 208', c:'#22D3EE' },
+    { t:'Vector Chunks Indexed', v:'96,430', s:'Qdrant 384-dim + BM25 sparse', c:'#A855F7' },
+    { t:'Hybrid Queries Executed', v:'<span id="qcount">41,827</span>', s:'Live counter · streaming', c:'#34D399' },
+    { t:'Avg End-to-End Latency', v:'42.5 <span class="text-lg">ms</span>', s:'Sub-100ms SLA', c:'#F59E0B' },
+  ];
+  return title('Executive Analytics','Real-time observability across retrieval, reranking and generation.') + `
+  <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    ${kpis.map(k=>card(`
+      <div class="flex items-start justify-between"><p class="text-xs font-semibold uppercase tracking-widest text-slate-400">${k.t}</p><span class="h-2 w-2 rounded-full" style="background:${k.c};box-shadow:0 0 12px ${k.c}"></span></div>
+      <p class="mt-2 font-display text-3xl font-extrabold" style="color:${k.c}">${k.v}</p>
+      ${sparkline(k.c)}
+      <p class="mt-1 text-[11px] text-slate-500">${k.s}</p>`)).join('')}
+  </div>
+  <div class="mt-4 grid gap-4 lg:grid-cols-3">
+    ${card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Anti-Hallucination Faithfulness</p>
+      <div class="mt-3 flex flex-wrap items-center gap-4">${gauge(94.8,'#34D399')}<div class="flex flex-wrap gap-2 text-xs">
+      ${pill('Grounded 94.8%','#34D399')}${pill('Threshold 90%','#22D3EE')}${pill('Drift −0.4%','#F59E0B')}
+      <p class="text-slate-500">Rolling 24h window over 4,182 sampled responses.</p></div></div>`)}
+    ${card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Active ML Model</p>
+      <p class="mt-3 font-display text-2xl font-extrabold text-violetx">RandomForest</p>
+      <p class="font-mono text-sm text-cyanx-light">F1: 0.94 · Acc: 0.942</p>
+      <div class="mt-4 space-y-2">${['Precision .939','Recall .941','Latency 6.8ms'].map((x,i)=>`<div><div class="flex justify-between text-[11px] text-slate-400"><span>${x.split(' ')[0]}</span><span class="font-mono">${x.split(' ')[1]}</span></div><div class="mt-1 h-1.5 rounded bg-white/10"><div class="h-1.5 rounded bg-gradient-to-r from-violetx to-cyanx" style="width:${[93.9,94.1,68][i]}%"></div></div></div>`).join('')}</div>`)}
+    ${card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Knowledge Base Distribution</p>
+      <div class="mt-2 flex items-center gap-4">${donut(CATS)}<div class="space-y-1.5 text-xs">${CATS.map(c=>`<div class="flex items-center gap-2"><span class="h-2.5 w-2.5 rounded-full" style="background:${c.c};box-shadow:0 0 8px ${c.c}"></span><span class="text-slate-300">${c.name}</span><span class="ml-auto font-mono text-slate-500">${c.v}</span></div>`).join('')}</div></div>`)}
+  </div>
+  <div class="mt-4 grid gap-4 lg:grid-cols-3">
+    <div class="lg:col-span-2">${card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Multi-Stage Latency Waterfall</p>
+      <div class="mt-4 space-y-3">${STAGES.map(s=>`<div><div class="flex justify-between text-xs"><span class="text-slate-300">${s.n}</span>${monoPill(s.ms+' ms',s.c)}</div>
+      <div class="mt-1.5 h-3 rounded-full bg-white/5"><div class="h-3 rounded-full transition-all duration-1000" style="width:${(s.ms/22)*100}%;background:linear-gradient(90deg,${s.c},${s.c}55);box-shadow:0 0 14px ${s.c}"></div></div></div>`).join('')}
+      <div class="flex items-center justify-between border-t border-white/10 pt-3 text-sm"><span class="font-display font-bold text-slate-200">Total pipeline</span>${monoPill('42.5 ms','#34D399')}</div></div>`)}</div>
+    ${card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Ingestion Activity Stream</p>
+      <div id="stream" class="mt-3 max-h-72 space-y-2 overflow-y-auto text-xs"></div>`)}
+  </div>`;
+};
+AFTER.dashboard = () => {
+  const q=$('#qcount'); let n=41827;
+  const t1=setInterval(()=>{ if(!document.body.contains(q)) return clearInterval(t1); n+=Math.floor(rand(1,5)); q.textContent=n.toLocaleString(); },1200);
+  const s=$('#stream'); const msgs=['Chunked & embedded','OCR completed','BM25 index updated','Qdrant upsert 384-dim','PII scan clean','Category predicted'];
+  const push=()=>{ if(!document.body.contains(s)) return clearInterval(t2);
+    const d=DOCS[Math.floor(Math.random()*DOCS.length)], c=CATS[Math.floor(Math.random()*CATS.length)].c;
+    s.prepend(el(`<div class="animate-popin rounded-lg border border-white/5 bg-white/5 p-2"><div class="flex items-center gap-2"><span class="h-1.5 w-1.5 rounded-full" style="background:${c};box-shadow:0 0 8px ${c}"></span><span class="text-slate-200">${msgs[Math.floor(Math.random()*msgs.length)]}</span><span class="ml-auto font-mono text-[10px] text-slate-500">${new Date().toLocaleTimeString()}</span></div><p class="mt-0.5 truncate font-mono text-[10px] text-slate-500">${d.id} · ${d.title}</p></div>`));
+    while(s.children.length>9) s.lastElementChild.remove(); };
+  for(let i=0;i<5;i++) push(); const t2=setInterval(push,2600);
+};
+
+/* --- 2. DOCUMENT HUB --- */
+let filterCat='All', filterDept='All', docQuery='';
+VIEWS.documents = () => title('Document Hub & Intelligent Ingestion','Multi-format ingestion with adaptive chunking strategies.') + `
+  <div class="grid gap-4 lg:grid-cols-3">
+    <div class="lg:col-span-2">
+      <div id="drop" class="dashzone relative overflow-hidden rounded-2xl bg-slate-900/50 p-10 text-center backdrop-blur-xl">
+        <div class="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-cyanx/25 to-transparent animate-scan"></div>
+        <div class="animate-floaty text-5xl">🧬</div>
+        <p class="mt-3 font-display text-xl font-extrabold text-slate-100">Drop documents to vectorize</p>
+        <p class="mt-1 text-xs text-slate-400">PDF · DOCX · TXT · CSV · XLSX · Scanned Images (OCR)</p>
+        <button onclick="simulateUpload()" class="mt-4 rounded-xl bg-gradient-to-r from-cyanx to-violetx px-5 py-2.5 text-sm font-bold text-white animate-borderpulse">Select files</button>
+        <div id="uprog" class="mx-auto mt-5 hidden max-w-md text-left"></div>
+      </div>
+    </div>
+    ${card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Chunking Strategy</p>
+      <div class="mt-3 flex flex-wrap gap-2">${['Recursive Character','Sentence Boundary','Semantic Paragraph','Fixed Length'].map((s,i)=>`<button onclick="pickStrat(this)" class="strat chip rounded-full border px-3 py-1.5 text-xs font-semibold ${i===0?'border-cyanx/60 bg-cyanx/15 text-cyanx-light':'border-white/10 bg-white/5 text-slate-400'}">${s}</button>`).join('')}</div>
+      <p class="mt-4 text-xs font-semibold uppercase tracking-widest text-slate-400">Chunk size · overlap</p>
+      <input type="range" min="128" max="1024" value="512" oninput="cs.textContent=this.value" class="mt-2 w-full accent-cyanx">
+      <p class="font-mono text-xs text-cyanx-light"><span id="cs">512</span> tokens · 64 overlap</p>
+      <div class="mt-4 flex flex-wrap gap-2">${pill('Embedder: all-MiniLM-L6-v2','#A855F7')}${pill('384-dim','#22D3EE')}${pill('OCR: Tesseract 5','#F59E0B')}</div>`)}
+  </div>
+  <div class="glass mt-4 p-5">
+    <div class="flex flex-wrap items-center gap-3">
+      <input oninput="docQuery= this.value;renderDocs()" placeholder="Search title or ID…" class="w-64 rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm outline-none focus:border-cyanx/60">
+      <select onchange="filterCat=this.value;renderDocs()" class="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm outline-none">${['All',...CATS.map(c=>c.name)].map(c=>`<option>${c}</option>`).join('')}</select>
+      <select onchange="filterDept=this.value;renderDocs()" class="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm outline-none">${['All',...new Set(DOCS.map(d=>d.dept))].map(c=>`<option>${c}</option>`).join('')}</select>
+      <span class="ml-auto text-xs text-slate-500">${DOCS.length} documents indexed</span>
+    </div>
+    <div id="docGrid" class="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3"></div>
+  </div>`;
+AFTER.documents = () => renderDocs();
+function pickStrat(b){ document.querySelectorAll('.strat').forEach(x=>x.className='strat chip rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-400'); b.className='strat chip rounded-full border border-cyanx/60 bg-cyanx/15 px-3 py-1.5 text-xs font-semibold text-cyanx-light'; }
+function renderDocs(){
+  const g=$('#docGrid'); if(!g) return;
+  const list = DOCS.filter(d=>(filterCat==='All'||d.cat===filterCat)&&(filterDept==='All'||d.dept===filterDept)&&(d.title+d.id).toLowerCase().includes(docQuery.toLowerCase()));
+  const cc = n => (CATS.find(c=>c.name===n)||{c:'#22D3EE'}).c;
+  g.innerHTML = list.map(d=>`<div class="glass lift p-4 animate-popin">
+    <div class="flex items-start justify-between gap-2">
+      <div class="min-w-0"><p class="truncate font-display font-bold text-slate-100">${d.title}</p><p class="font-mono text-[11px] text-slate-500">${d.id} · ${d.size} · ${d.pages} pages</p></div>
+      ${monoPill(d.type, cc(d.cat))}
+    </div>
+    <div class="mt-3 flex flex-wrap gap-1.5">${pill(d.cat,cc(d.cat))}${pill(d.dept,'#A855F7')}${pill(d.ocr, d.ocr.includes('OCR')?'#F59E0B':'#34D399')}${monoPill(d.chunks+' chunks','#22D3EE')}</div>
+    <div class="mt-3"><div class="flex justify-between text-[11px] text-slate-400"><span>Ingestion</span><span class="font-mono">${d.prog}%</span></div>
+      <div class="mt-1 h-1.5 rounded bg-white/10"><div class="h-1.5 rounded bg-gradient-to-r from-cyanx via-violetx to-emeraldx transition-all duration-700" style="width:${d.prog}%"></div></div></div>
+    <div class="mt-3 flex gap-2 text-[11px]">
+      <button onclick="inspectId='${d.id}';go('inspector')" class="chip flex-1 rounded-lg border border-cyanx/40 bg-cyanx/10 py-1.5 font-semibold text-cyanx-light">🔍 Deep Inspect</button>
+      <button class="chip rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5">📥</button>
+      <button onclick="DOCS=DOCS.filter(x=>x.id!=='${d.id}');renderDocs()" class="chip rounded-lg border border-rosex/40 bg-rosex/10 px-2.5 py-1.5 text-rosex">🗑️</button>
+    </div></div>`).join('') || '<p class="text-sm text-slate-500">No documents match the filters.</p>';
+}
+function simulateUpload(){
+  const box=$('#uprog'); box.classList.remove('hidden');
+  const name='Vendor_Contract_Renewal_2026.pdf';
+  box.innerHTML=`<p class="font-mono text-xs text-slate-300">${name}</p><div class="mt-1 h-2 rounded bg-white/10"><div id="ub" class="h-2 w-0 rounded bg-gradient-to-r from-cyanx to-emeraldx transition-all duration-300"></div></div><p id="ustep" class="mt-1 font-mono text-[11px] text-cyanx-light">Uploading…</p>`;
+  const steps=['Uploading…','Extracting text (OCR)…','Chunking (Recursive 512)…','Embedding 384-dim…','Upserting to Qdrant…','Indexed ✅'];
+  let p=0,i=0; const t=setInterval(()=>{ p+=rand(6,15); if(p>=100){p=100;i=steps.length-1;}
+    $('#ub').style.width=p+'%'; $('#ustep').textContent=steps[Math.min(i,steps.length-1)]; i=Math.floor(p/18);
+    if(p>=100){clearInterval(t); DOCS.unshift({id:'DOC-'+Math.floor(rand(1050,1099)),title:name,cat:'Legal',dept:'Legal',type:'PDF',pages:24,chunks:167,ocr:'OCR Applied',conf:.92,size:'2.4 MB',prog:100}); renderDocs(); } },320);
+}
+
+/* --- 3. INSPECTOR --- */
+let inspectId='DOC-1041', redacted=false, entFilter='All';
+VIEWS.inspector = () => {
+  const d = DOCS.find(x=>x.id===inspectId) || DOCS[0];
+  const probs=[['HR',0.87,'#22D3EE'],['Policy',0.07,'#F43F5E'],['Legal',0.04,'#34D399'],['Finance',0.02,'#A855F7']];
+  return title('Document Intelligence & Linguistic Inspector','Deep structural, semantic and privacy analysis.') + `
+  <div class="glass mb-4 flex flex-wrap items-center gap-3 p-4">
+    <select onchange="inspectId=this.value;go('inspector')" class="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-sm">${DOCS.map(x=>`<option ${x.id===d.id?'selected':''} value="${x.id}">${x.title}</option>`).join('')}</select>
+    ${pill(d.cat,'#22D3EE')}${pill(d.dept,'#A855F7')}${monoPill(d.chunks+' chunks','#34D399')}${monoPill(d.pages+' pages','#F59E0B')}
+  </div>
+  <div class="grid gap-4 lg:grid-cols-3">
+    ${card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">ML Category Confidence</p>
+      <div class="mt-3 flex items-center gap-4">${gauge(87,'#22D3EE','Top class')}<div class="flex-1 space-y-2">${probs.map(([n,p,c])=>`<div><div class="flex justify-between text-[11px]"><span class="text-slate-300">${n}</span><span class="font-mono" style="color:${c}">${(p*100).toFixed(1)}%</span></div><div class="mt-1 h-1.5 rounded bg-white/10"><div class="h-1.5 rounded" style="width:${p*100}%;background:${c};box-shadow:0 0 10px ${c}"></div></div></div>`).join('')}</div></div>`,'lg:col-span-2')}
+    ${card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">PII Redaction Studio</p>
+      <div class="mt-3 flex gap-1 rounded-xl bg-white/5 p-1 text-xs">
+        <button onclick="redacted=false;go('inspector')" class="flex-1 rounded-lg py-2 font-semibold ${!redacted?'bg-amberx/20 text-amberx':'text-slate-400'}">👁️ Raw View</button>
+        <button onclick="redacted=true;go('inspector')" class="flex-1 rounded-lg py-2 font-semibold ${redacted?'bg-emeraldx/20 text-emeraldx-light':'text-slate-400'}">🛡️ Redacted</button></div>
+      <div class="mt-3 space-y-2 font-mono text-xs">
+        ${[['Email', redacted?'j***@enterprise.com':'jane.doe@enterprise.com'],['Phone', redacted?'+91 ****2110':'+91 98450 22110'],['PAN', redacted?'A****1234F':'ABCDE1234F'],['Salary', redacted?'₹**,**,***':'₹28,40,000']]
+          .map(([k,v])=>`<div class="flex justify-between rounded-lg border border-white/10 bg-slate-950/50 px-3 py-2"><span class="text-slate-500">${k}</span><span class="${redacted?'text-emeraldx-light':'text-rosex'}">${v}</span></div>`).join('')}
+      </div>
+      <p class="mt-3 text-[11px] text-slate-500">${redacted?'12 PII spans masked before LLM context injection.':'⚠️ Raw mode exposes sensitive spans — audited.'}</p>`)}
+  </div>
+  <div class="glass mt-4 p-5">
+    <div class="flex flex-wrap items-center gap-2">
+      <p class="text-xs font-semibold uppercase tracking-widest text-slate-400">10-Class Named Entity Recognition</p>
+      <div class="ml-auto flex flex-wrap gap-1.5">${['All',...new Set(ENTITIES.map(e=>e.t))].map(t=>`<button onclick="entFilter='${t}';go('inspector')" class="chip rounded-full border px-2.5 py-1 text-[11px] ${entFilter===t?'border-violetx/60 bg-violetx/20 text-violetx':'border-white/10 bg-white/5 text-slate-400'}">${t}</button>`).join('')}</div>
+    </div>
+    <div class="mt-4 flex flex-wrap gap-2">${ENTITIES.filter(e=>entFilter==='All'||e.t===entFilter).map(e=>`<span class="chip rounded-xl border px-3 py-2 text-xs" style="border-color:${e.c}55;background:${e.c}15;box-shadow:0 0 18px -6px ${e.c}"><b style="color:${e.c}">${e.t}</b> <span class="font-mono text-slate-200">${e.v}</span></span>`).join('')}</div>
+  </div>
+  <div class="glass mt-4 p-5">
+    <p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Chunk Payload Explorer</p>
+    <div class="mt-3 flex snap-x gap-3 overflow-x-auto pb-2">
+      ${[1,2,3,4,5].map(i=>`<div class="glass lift w-80 shrink-0 snap-start p-4">
+        <div class="flex justify-between">${monoPill('chunk_'+d.id.toLowerCase()+'_'+i,'#22D3EE')}${monoPill('p.'+(i*3),'#A855F7')}</div>
+        <p class="mt-3 text-xs leading-relaxed text-slate-300">Employees accrue <b class="text-emeraldx-light">22 days</b> of paid time off annually, prorated by joining date. Unused balance up to <b class="text-cyanx-light">10 days</b> carries into the next fiscal year…</p>
+        <div class="mt-3 flex flex-wrap gap-1.5">${monoPill((180+i*17)+' tokens','#34D399')}${monoPill('vec:'+(84213+i),'#F59E0B')}${monoPill('cos 0.9'+(9-i),'#F43F5E')}</div></div>`).join('')}
+    </div>
+  </div>`;
+};
+
+/* --- 4. RAG CHAT --- */
+let alpha=0.5, topK=8, rerank=true, msgs=[];
+VIEWS.chat = () => title('Hybrid RAG Chat Studio','Sparse + dense fusion, cross-encoder reranking and grounded citations.') + `
+  <div class="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
+    <div class="glass h-fit p-5">
+      <p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Alpha Fusion (α)</p>
+      <input id="alpha" type="range" min="0" max="100" value="${alpha*100}" oninput="setAlpha(this.value)" class="mt-3 w-full accent-violetx">
+      <div class="mt-2 flex justify-between text-[11px]"><span class="text-cyanx-light">BM25 <b id="aL" class="font-mono">${(100-alpha*100).toFixed(0)}%</b></span><span class="text-violetx">Dense <b id="aR" class="font-mono">${(alpha*100).toFixed(0)}%</b></span></div>
+      <div class="mt-2 h-2.5 overflow-hidden rounded-full bg-white/10"><div id="abar" class="h-2.5 rounded-full bg-gradient-to-r from-cyanx to-violetx transition-all duration-300" style="width:${alpha*100}%"></div></div>
+      <p class="mt-5 text-xs font-semibold uppercase tracking-widest text-slate-400">Top-K candidates</p>
+      <input type="range" min="3" max="20" value="${topK}" oninput="topK=+this.value;kv.textContent=this.value" class="mt-2 w-full accent-cyanx">
+      <p class="font-mono text-xs text-cyanx-light"><span id="kv">${topK}</span> chunks retrieved</p>
+      <div class="mt-5 flex items-center justify-between rounded-xl border border-white/10 bg-white/5 p-3">
+        <div><p class="text-xs font-semibold text-slate-200">Cross-Encoder Reranker</p><p class="text-[10px] text-slate-500">ms-marco-MiniLM-L-6-v2</p></div>
+        <button onclick="rerank=!rerank;go('chat')" class="relative h-6 w-11 rounded-full transition ${rerank?'bg-gradient-to-r from-emeraldx to-cyanx':'bg-white/15'}"><span class="absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${rerank?'left-[22px]':'left-0.5'}"></span></button>
+      </div>
+      <div class="mt-4 space-y-1.5 text-[11px] text-slate-400">
+        <div class="flex justify-between"><span>Vector store</span>${monoPill('Qdrant 384d','#22D3EE')}</div>
+        <div class="flex justify-between"><span>Generator</span>${monoPill('LLM-Enterprise','#A855F7')}</div>
+        <div class="flex justify-between"><span>Guardrail</span>${monoPill('Faithfulness ≥ 0.9','#34D399')}</div>
+      </div>
+    </div>
+    <div class="glass flex h-[68vh] min-h-[420px] flex-col p-4 sm:p-5">
+      <div class="flex flex-wrap gap-2">${['🏖️ Paid Time Off Policy','📈 Q3 Financial EBITDA','🔒 Password Security Rules','⚖️ MSA Termination Clause'].map(q=>`<button onclick="ask('${q}')" class="chip rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-300 hover:border-cyanx/50">${q}</button>`).join('')}</div>
+      <div id="chatBody" class="mt-4 flex-1 space-y-4 overflow-y-auto pr-1"></div>
+      <div class="mt-3 flex gap-2">
+        <input id="cin" onkeydown="if(event.key==='Enter')ask(this.value)" placeholder="Ask anything grounded in your knowledge base…" class="flex-1 rounded-xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none focus:border-cyanx/60">
+        <button onclick="ask($('#cin').value)" class="rounded-xl bg-gradient-to-r from-cyanx to-violetx px-5 text-sm font-bold text-white">Send</button>
+      </div>
+    </div>
+  </div>`;
+AFTER.chat = () => { renderChat(); if(!msgs.length) setTimeout(()=>ask('🏖️ Paid Time Off Policy'),400); };
+function setAlpha(v){ alpha=v/100; $('#aL').textContent=(100-v)+'%'; $('#aR').textContent=v+'%'; $('#abar').style.width=v+'%'; }
+function renderChat(){
+  const b=$('#chatBody'); if(!b) return;
+  b.innerHTML = msgs.map((m,i)=> m.role==='user'
+    ? `<div class="flex justify-end animate-popin"><div class="max-w-[75%] rounded-2xl rounded-br-sm bg-gradient-to-r from-cyanx/25 to-violetx/25 px-4 py-2.5 text-sm text-slate-100 border border-white/10">${m.text}</div></div>`
+    : `<div class="animate-popin"><div class="glass neon-ring max-w-[92%] p-4">
+        <details class="mb-3 rounded-xl border border-white/10 bg-slate-950/50 p-3" ${m.loading?'open':''}>
+          <summary class="cursor-pointer text-xs font-semibold text-violetx">🧠 AI Thought Process</summary>
+          <div class="mt-2 space-y-1.5 font-mono text-[11px]">
+            ${['🔍 Sparse Retrieval (BM25)','⚡ Vector Cosine (Qdrant)','🎯 Cross-Attention Reranking','🛡️ Faithfulness Check'].map((s,j)=>`<p class="${m.loading&&j>m.step?'text-slate-600':'text-emeraldx-light'}">${s} ${m.loading&&j>m.step?'…':'✓'}</p>`).join('')}
+          </div></details>
+        ${m.loading?`<div class="space-y-2"><div class="skel h-3 w-3/4 rounded"></div><div class="skel h-3 w-full rounded"></div><div class="skel h-3 w-2/3 rounded"></div></div>`
+        :`<p class="text-sm leading-relaxed text-slate-200 ${m.typing?'tw-cursor':''}">${m.text}</p>
+          <div class="mt-3 flex flex-wrap gap-2">${monoPill('Faithfulness '+m.faith+'%','#34D399')}${monoPill('Latency '+m.lat+' ms','#22D3EE')}${monoPill('α '+alpha.toFixed(2),'#A855F7')}${rerank?monoPill('reranked','#F59E0B'):''}</div>
+          <div class="mt-3 space-y-2">${(m.cites||[]).map(c=>`<details class="rounded-xl border border-white/10 bg-slate-950/50 p-3">
+            <summary class="flex cursor-pointer items-center gap-2 text-xs"><span class="text-cyanx-light">📄 ${c.doc}</span><span class="font-mono text-slate-500">p.${c.page} · ${c.chunk}</span><span class="ml-auto font-mono text-emeraldx-light">${c.score}</span></summary>
+            <p class="mt-2 border-l-2 border-cyanx/60 pl-3 text-xs italic text-slate-400">“${c.quote}”</p></details>`).join('')}</div>`}
+      </div></div>`).join('');
+  b.scrollTop = b.scrollHeight;
+}
+async function ask(q){
+  q=(q||'').trim(); if(!q) return; const inp=$('#cin'); if(inp) inp.value='';
+  msgs.push({ role:'user', text:q });
+  const m = { role:'ai', loading:true, step:-1 }; msgs.push(m); renderChat();
+  
+  let s=0; const stepTimer = setInterval(()=>{ m.step = Math.min(s++, 3); renderChat(); }, 350);
+  
+  try {
+    const apiRes = await api('/chat', {
+      method: 'POST',
+      body: { query: q, alpha: alpha, top_k: topK, use_reranker: rerank }
+    });
+    clearInterval(stepTimer);
+    m.step = 3;
+    finish(m, q, apiRes);
+  } catch(err) {
+    clearInterval(stepTimer);
+    finish(m, q, null);
+  }
+}
+function finish(m, q, apiRes){
+  let full = "";
+  let faith = (92+Math.random()*6).toFixed(1);
+  let lat = (38+Math.random()*14).toFixed(1);
+  let cites = [];
+
+  if (apiRes && apiRes.response) {
+    full = apiRes.response;
+    faith = ((apiRes.faithfulness_score || 0.95) * 100).toFixed(1);
+    lat = (apiRes.latency_breakdown?.total_ms || 42.5).toFixed(1);
+    cites = (apiRes.citations || []).map(c => ({
+      doc: c.document_title || 'Enterprise Document',
+      page: c.page_number || 1,
+      chunk: 'chunk_' + (c.chunk_id || 1),
+      score: (c.relevance_score || 0.90).toFixed(2),
+      quote: c.exact_quote || full.slice(0, 100)
+    }));
+  }
+  if (!full) {
+    const answers = {
+      'PTO':'Full-time employees accrue 22 days of paid time off per calendar year, prorated from the joining date. Up to 10 unused days carry over into the next fiscal year and expire on 31 March. Requests above 5 consecutive days require manager approval at least 14 days in advance.',
+      'EBITDA':'Q3 FY26 consolidated EBITDA reached $4.28M on revenue of $18.6M, a 23.1% margin — up 310 bps year over year. Growth was driven by services gross margin expansion and a 9% reduction in cloud infrastructure spend after the vector-store consolidation.',
+      'SEC':'Passwords must be at least 14 characters with upper, lower, numeric and symbol classes, rotated every 180 days, and can never reuse the last 10 credentials. Privileged accounts additionally require hardware FIDO2 keys and just-in-time elevation approved in the PAM workflow.',
+      'MSA':'Either party may terminate for convenience with 90 days written notice, or immediately for material breach uncured within 30 days. On termination, the customer pays for services rendered through the effective date, and all confidential material must be destroyed or returned within 15 days.'
+    };
+    const key = /PTO|Paid Time/i.test(q)?'PTO' : /EBITDA|Financ/i.test(q)?'EBITDA' : /Password|Security/i.test(q)?'SEC' : /MSA|Termination|Clause/i.test(q)?'MSA' : 'PTO';
+    full = answers[key];
+    cites = [
+      { doc:'Global Employee Handbook 2026.pdf', page:14, chunk:'chunk_1041_07', score:'0.94', quote: full.slice(0,120)+'…' },
+      { doc:'Zero Trust Security Standard.pdf', page:31, chunk:'chunk_1044_18', score:'0.88', quote:'Controls are reviewed quarterly by the InfoSec governance board and audited annually.' },
+      { doc:'Master Services Agreement — Acme.docx', page:9, chunk:'chunk_1043_04', score:'0.81', quote:'Obligations survive termination to the extent required by applicable law.' },
+    ];
+  }
+
+  m.loading=false; m.typing=true; m.text=''; m.faith=faith; m.lat=lat; m.cites=cites;
+  let i=0; const t=setInterval(()=>{ i+=4; m.text=full.slice(0,i); renderChat(); if(i>=full.length){ m.typing=false; clearInterval(t); renderChat(); } }, 14);
+}
+
+/* --- 5. SEARCH --- */
+VIEWS.search = () => title('Semantic & Hybrid Search Playground','Compare sparse, dense, fused and reranked scores side by side.') + `
+  <div class="glass p-5">
+    <input id="sq" oninput="renderSearch()" value="paid time off carry over policy" class="w-full rounded-xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm outline-none focus:border-cyanx/60" placeholder="Search the knowledge base…">
+    <div id="sugg" class="mt-2 flex flex-wrap gap-2"></div>
+  </div>
+  <div class="glass mt-4 overflow-x-auto p-5">
+    <table class="w-full min-w-[900px] text-left text-xs">
+      <thead><tr class="text-[11px] uppercase tracking-widest text-slate-500">
+        <th class="pb-3">Matched Chunk</th><th class="pb-3">BM25</th><th class="pb-3">Dense</th><th class="pb-3">Hybrid</th><th class="pb-3">Rerank</th></tr></thead>
+      <tbody id="sres"></tbody></table>
+  </div>`;
+AFTER.search = () => renderSearch();
+function renderSearch(){
+  const q=($('#sq')?.value||'').trim(); if(!$('#sres')) return;
+  $('#sugg').innerHTML = ['carry over unused leave','maternity leave duration','EBITDA margin Q3','password rotation 180 days'].map(s=>`<button onclick="$('#sq').value='${s}';renderSearch()" class="chip rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-slate-400 hover:border-violetx/50">🔎 ${s}</button>`).join('');
+  const tokens=q.toLowerCase().split(/\s+/).filter(t=>t.length>3);
+  const snippets=[
+    ['Global Employee Handbook 2026.pdf','Unused paid time off up to 10 days carries over into the next fiscal year and expires on 31 March.'],
+    ['Zero Trust Security Standard.pdf','Password rotation is enforced every 180 days with a 10-credential reuse history window.'],
+    ['Q3 Consolidated Financials.xlsx','Consolidated EBITDA of $4.28M on revenue of $18.6M yields a 23.1% margin for the quarter.'],
+    ['Master Services Agreement — Acme.docx','Either party may terminate for convenience upon ninety (90) days prior written notice.'],
+    ['Kubernetes Platform Runbook.pdf','Node draining policy requires PodDisruptionBudget validation before rolling upgrades.'],
+  ];
+  const hl = t => tokens.reduce((s,tok)=>s.replace(new RegExp('('+tok+')','ig'),'<mark class="rounded bg-cyanx/25 px-0.5 text-cyanx-light">$1</mark>'), t);
+  $('#sres').innerHTML = snippets.map(([d,t],i)=>{
+    const bm=(0.92-i*0.13).toFixed(2), de=(0.89-i*0.09).toFixed(2), hy=((+bm)*(1-alpha)+(+de)*alpha).toFixed(2), rr=Math.min(0.99,(+hy)+0.06).toFixed(2);
+    const bar=(v,c)=>`<div class="flex items-center gap-2"><div class="h-1.5 w-16 rounded bg-white/10"><div class="h-1.5 rounded" style="width:${v*100}%;background:${c};box-shadow:0 0 8px ${c}"></div></div><span class="font-mono" style="color:${c}">${v}</span></div>`;
+    return `<tr class="border-t border-white/5 align-top transition hover:bg-white/5">
+      <td class="py-3 pr-4"><p class="font-semibold text-slate-200">${d}</p><p class="mt-1 max-w-xl text-slate-400">${hl(t)}</p></td>
+      <td class="py-3 pr-4">${bar(bm,'#22D3EE')}</td><td class="py-3 pr-4">${bar(de,'#A855F7')}</td>
+      <td class="py-3 pr-4">${bar(hy,'#34D399')}</td><td class="py-3">${bar(rr,'#F59E0B')}</td></tr>`;
+  }).join('');
+}
+
+/* --- 6. SUMMARIZE & DIFF --- */
+let sumTab='sum', sumMode='Short ~100w';
+VIEWS.summarize = () => title('Summarization & Cross-Document Comparison','Map-reduce summarization and structured semantic diffing.') + `
+  <div class="glass mb-4 inline-flex gap-1 p-1">
+    ${[['sum','📝 Summarizer'],['diff','🔀 2-Document Diff']].map(([k,l])=>`<button onclick="sumTab='${k}';go('summarize')" class="rounded-xl px-4 py-2 text-sm font-semibold transition ${sumTab===k?'bg-gradient-to-r from-cyanx/25 to-violetx/25 text-white glow-cyan':'text-slate-400'}">${l}</button>`).join('')}
+  </div>` + (sumTab==='sum' ? `
+  <div class="grid gap-4 lg:grid-cols-3">
+    ${card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Mode</p>
+      <div class="mt-3 space-y-2">${['Short ~100w','Detailed ~300w','Executive Decisions','Hierarchical Map-Reduce'].map(m=>`<button onclick="sumMode='${m}';go('summarize')" class="w-full rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${sumMode===m?'border-violetx/60 bg-violetx/15 text-violetx':'border-white/10 bg-white/5 text-slate-400'}">${m}</button>`).join('')}</div>
+      <select class="mt-4 w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs">${DOCS.map(d=>`<option>${d.title}</option>`).join('')}</select>`)}
+    <div class="lg:col-span-2">${card(`<div class="flex items-center justify-between"><p class="text-xs font-semibold uppercase tracking-widest text-slate-400">${sumMode}</p>${monoPill('map-reduce · 6 leaves','#22D3EE')}</div>
+      <p class="mt-3 text-sm leading-relaxed text-slate-200">The handbook codifies a 22-day annual PTO accrual with a capped 10-day carry-over, a hybrid work standard of three on-site days, and a performance cycle anchored on two calibrated reviews per year. Compliance obligations reference the Zero Trust standard for device posture, and all people-data processing is scoped to the regional DPA.</p>
+      <div class="mt-4 grid gap-2 sm:grid-cols-3">${[['Compression','12.4×','#22D3EE'],['Tokens in/out','18,402 / 148','#A855F7'],['Faithfulness','96.1%','#34D399']].map(([a,b,c])=>`<div class="rounded-xl border border-white/10 bg-white/5 p-3"><p class="text-[10px] uppercase tracking-widest text-slate-500">${a}</p><p class="font-mono text-sm" style="color:${c}">${b}</p></div>`).join('')}</div>`)}</div>
+  </div>` : `
+  <div class="grid gap-3 md:grid-cols-2">
+    ${['A','B'].map((s,i)=>card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Document ${s}</p><select class="mt-2 w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs">${DOCS.map((d,j)=>`<option ${j===i?'selected':''}>${d.title}</option>`).join('')}</select>`)).join('')}
+  </div>
+  <div class="mt-4 grid gap-4 lg:grid-cols-3">
+    ${[['Shared Points','#34D399',['22-day PTO accrual retained','Hybrid 3-day on-site policy','Annual security attestation']],
+       ['Added Sections','#22D3EE',['AI usage & prompt-logging clause','Carbon reporting appendix','Vendor SOC2 evidence window']],
+       ['Removed Clauses','#F43F5E',['Legacy on-call stipend table','Fax-based notice provision','Region-locked data annex']]]
+      .map(([t,c,items])=>card(`<div class="flex items-center justify-between"><p class="font-display font-bold" style="color:${c}">${t}</p>${monoPill(items.length,c)}</div>
+        <div class="mt-3 space-y-2">${items.map(x=>`<div class="rounded-xl border px-3 py-2 text-xs text-slate-300" style="border-color:${c}44;background:${c}12">${x}</div>`).join('')}</div>`)).join('')}
+  </div>
+  <div class="glass mt-4 overflow-x-auto p-5">
+    <p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Numerical Metric Divergence</p>
+    <table class="mt-3 w-full min-w-[600px] text-left text-xs">
+      <thead><tr class="text-[11px] uppercase tracking-widest text-slate-500"><th class="pb-2">Metric</th><th>Doc A</th><th>Doc B</th><th>Δ</th></tr></thead>
+      <tbody>${[['PTO days','22','25','+3'],['Notice period','60d','90d','+30d'],['Liability cap','$1.0M','$2.5M','+$1.5M'],['SLA uptime','99.5%','99.9%','+0.4pp']]
+        .map(([m,a,b,d])=>`<tr class="border-t border-white/5"><td class="py-2 text-slate-300">${m}</td><td class="font-mono text-slate-400">${a}</td><td class="font-mono text-slate-400">${b}</td><td class="font-mono text-emeraldx-light">${d}</td></tr>`).join('')}</tbody></table>
+  </div>`);
+
+/* --- 7. ML LAB + SHAP --- */
+VIEWS.ml = () => title('ML Benchmark Lab & Explainable AI','Model leaderboard, confusion matrix and live SHAP saliency.') + `
+  <div class="glass overflow-x-auto p-5">
+    <p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Algorithm Leaderboard</p>
+    <table class="mt-3 w-full min-w-[720px] text-left text-xs">
+      <thead><tr class="text-[11px] uppercase tracking-widest text-slate-500"><th class="pb-2">Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th><th>Latency</th></tr></thead>
+      <tbody>${MODELS.map((m,i)=>`<tr class="border-t border-white/5 transition hover:bg-white/5">
+        <td class="py-2.5 font-semibold text-slate-200">${i===4?'🏆 ':''}${m.m}</td>
+        ${['a','p','r','f'].map(k=>`<td><div class="flex items-center gap-2"><div class="h-1.5 w-14 rounded bg-white/10"><div class="h-1.5 rounded bg-gradient-to-r from-cyanx to-violetx" style="width:${m[k]*100}%"></div></div><span class="font-mono text-cyanx-light">${m[k].toFixed(3)}</span></div></td>`).join('')}
+        <td class="font-mono text-amberx">${m.l}</td></tr>`).join('')}</tbody></table>
+  </div>
+  <div class="mt-4 grid gap-4 lg:grid-cols-2">
+    ${card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Confusion Matrix</p>
+      <div class="mt-4 grid grid-cols-[auto_repeat(5,1fr)] gap-1 text-[10px]">
+        <div></div>${['HR','Fin','Legal','Tech','Policy'].map(c=>`<div class="text-center text-slate-500">${c}</div>`).join('')}
+        ${['HR','Fin','Legal','Tech','Policy'].map((r,i)=>`<div class="pr-1 text-right text-slate-500">${r}</div>`+[0,1,2,3,4].map(j=>{
+          const v=i===j?Math.round(rand(86,97)):Math.round(rand(0,7));
+          const c=i===j?'#34D399':'#F43F5E';
+          return `<div class="grid aspect-square place-items-center rounded-md font-mono" style="background:${c}${(20+Math.round(v/100*70)).toString(16)};color:${v>40?'#0F172A':'#94A3B8'};box-shadow:inset 0 0 12px ${c}33">${v}</div>`;}).join('')).join('')}
+      </div>`)}
+    ${card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">SHAP Saliency Tester</p>
+      <input id="shapIn" value="The quarterly EBITDA margin improved after cloud vendor renegotiation" oninput="renderShap()" class="mt-3 w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2 text-xs outline-none focus:border-emeraldx/60">
+      <div id="shapTokens" class="mt-4 flex flex-wrap gap-1.5"></div>
+      <div id="shapBars" class="mt-4 space-y-1.5"></div>`)}
+  </div>`;
+AFTER.ml = () => renderShap();
+function renderShap(){
+  const box=$('#shapTokens'); if(!box) return;
+  const toks=($('#shapIn').value||'').split(/\s+/).filter(Boolean);
+  const scored = toks.map(t=>({ t, w: (Math.sin(t.length*2.3 + t.charCodeAt(0)) ) }));
+  box.innerHTML = scored.map(({t,w})=>{ const pos=w>0, c=pos?'#34D399':'#F43F5E', a=Math.min(.55,Math.abs(w)*.5+.12);
+    return `<span class="rounded-md px-2 py-1 font-mono text-xs" style="background:${c}${Math.round(a*255).toString(16).padStart(2,'0')};color:#E2E8F0;box-shadow:0 0 14px -4px ${c}">${t}</span>`; }).join('');
+  const top=[...scored].sort((a,b)=>Math.abs(b.w)-Math.abs(a.w)).slice(0,6);
+  $('#shapBars').innerHTML = top.map(({t,w})=>{ const c=w>0?'#34D399':'#F43F5E';
+    return `<div class="flex items-center gap-2 text-[11px]"><span class="w-28 truncate font-mono text-slate-400">${t}</span>
+    <div class="h-2 flex-1 rounded bg-white/5"><div class="h-2 rounded" style="width:${Math.abs(w)*80}%;background:${c};box-shadow:0 0 10px ${c}"></div></div>
+    <span class="w-12 text-right font-mono" style="color:${c}">${w.toFixed(2)}</span></div>`; }).join('');
+}
+
+/* --- 8. EVALUATION --- */
+VIEWS.eval = () => title('RAG Evaluation & Continuous Benchmarking','Golden-set regression testing across retrieval and generation.') + `
+  <div class="grid gap-4 lg:grid-cols-3">
+    ${card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Core Metrics Radar</p>${radar([.93,.89,.948,.91])}
+      <div class="flex flex-wrap gap-2">${pill('Ctx Precision 0.93','#22D3EE')}${pill('Ctx Recall 0.89','#A855F7')}${pill('Faithfulness 0.948','#34D399')}${pill('Relevancy 0.91','#F59E0B')}</div>`,'lg:col-span-2')}
+    ${card(`<p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Hallucination Rate</p>
+      <div class="mt-3 grid place-items-center">${gauge(5.2,'#F43F5E','Hallucination')}</div>
+      <div class="mt-3 rounded-xl border border-emeraldx/30 bg-emeraldx/10 p-3 text-xs text-emeraldx-light">🟢 Below 8% passing threshold — release gate open.</div>
+      <div class="mt-3 h-2 rounded bg-white/10"><div class="h-2 w-[5.2%] rounded bg-rosex" style="box-shadow:0 0 12px #F43F5E"></div></div>`)}
+  </div>
+  <div class="glass mt-4 overflow-x-auto p-5">
+    <div class="flex items-center justify-between"><p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Historical Benchmark Runs</p>
+      <button onclick="api('/evaluation/run',{method:'POST'});this.textContent='⚙️ Running…';setTimeout(()=>this.textContent='▶ Run Benchmark',1800)" class="rounded-xl bg-gradient-to-r from-violetx to-cyanx px-4 py-2 text-xs font-bold text-white">▶ Run Benchmark</button></div>
+    <table class="mt-3 w-full min-w-[720px] text-left text-xs">
+      <thead><tr class="text-[11px] uppercase tracking-widest text-slate-500"><th class="pb-2">Run</th><th>Date</th><th>Dataset</th><th>Faithfulness</th><th>Relevancy</th><th>Status</th></tr></thead>
+      <tbody>${[['RUN-2291','2026-08-16','golden-set-v7 (480 q)','0.948','0.910'],['RUN-2288','2026-08-14','golden-set-v7 (480 q)','0.941','0.902'],['RUN-2284','2026-08-11','golden-set-v6 (410 q)','0.933','0.897'],['RUN-2279','2026-08-07','golden-set-v6 (410 q)','0.918','0.884']]
+        .map(([r,d,s,f,a])=>`<tr class="border-t border-white/5 hover:bg-white/5"><td class="py-2.5 font-mono text-cyanx-light">${r}</td><td class="font-mono text-slate-400">${d}</td><td class="text-slate-300">${s}</td><td class="font-mono text-emeraldx-light">${f}</td><td class="font-mono text-violetx">${a}</td><td>${pill('🟢 PASSED','#34D399')}</td></tr>`).join('')}</tbody></table>
+  </div>`;
+
+renderNav();
+</script>
+
+<!-- ===== ENHANCEMENT LAYER: effects, responsiveness, performance ===== -->
+<style>
+  .cursorglow{position:fixed;pointer-events:none;z-index:60;width:420px;height:420px;border-radius:9999px;transform:translate(-50%,-50%);
+    background:radial-gradient(circle,rgba(34,211,238,.10),rgba(139,92,246,.06) 40%,transparent 65%);transition:opacity .4s;will-change:transform}
+  @media (max-width:768px){.cursorglow{display:none}}
+  .reveal{opacity:0;transform:translateY(18px) scale(.985)}
+  .reveal.in{opacity:1;transform:none;transition:opacity .55s cubic-bezier(.2,.9,.3,1),transform .55s cubic-bezier(.2,.9,.3,1.2)}
+  .tilt{transition:transform .25s ease-out}
+  .ripple{position:absolute;border-radius:9999px;transform:scale(0);opacity:.55;background:radial-gradient(circle,#22D3EE,transparent 70%);animation:rip .6s ease-out forwards;pointer-events:none}
+  @keyframes rip{to{transform:scale(9);opacity:0}}
+  .aurora{position:fixed;inset:0;z-index:-9;pointer-events:none;opacity:.35;
+    background:conic-gradient(from 0deg at 50% 50%,rgba(34,211,238,.12),rgba(168,85,247,.12),rgba(52,211,153,.12),rgba(245,158,11,.10),rgba(34,211,238,.12));
+    filter:blur(90px);animation:auro 26s linear infinite}
+  @keyframes auro{to{transform:rotate(360deg) scale(1.1)}}
+  #mobilenav{display:none}
+  @media (max-width:767px){
+    #mobilenav{display:flex}
+    main{padding-bottom:5.5rem!important}
+    #sidebar.mobileopen{display:block;position:fixed;inset:61px auto 0 0;width:15rem;z-index:45}
+    .glass{border-radius:.9rem}
+    table{font-size:11px}
+  }
+  @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  .toastwrap{position:fixed;right:1rem;bottom:1rem;z-index:70;display:flex;flex-direction:column;gap:.5rem}
+</style>
+
+<div class="aurora"></div>
+<div id="cg" class="cursorglow" style="opacity:0"></div>
+<div id="toasts" class="toastwrap"></div>
+
+<!-- MOBILE BOTTOM NAV -->
+<nav id="mobilenav" class="fixed inset-x-0 bottom-0 z-40 items-center gap-1 overflow-x-auto border-t border-white/10 bg-slate-950/85 px-2 py-2 backdrop-blur-xl md:hidden"></nav>
+
+<script>
+/* mobile nav */
+function renderMobileNav(){
+  const n=document.getElementById('mobilenav'); if(!n) return;
+  n.innerHTML = MODULES.map(([k,i,l])=>`<button onclick="go('${k}')" class="flex min-w-[62px] flex-1 flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[9px] font-semibold transition ${current===k?'bg-gradient-to-b from-cyanx/25 to-violetx/25 text-white':'text-slate-500'}"><span class="text-base">${i}</span><span class="truncate">${l.split(' ')[0]}</span></button>`).join('');
+}
+function toastMsg(txt,color='#22D3EE'){
+  const t=document.createElement('div');
+  t.className='glass animate-popin px-4 py-2.5 text-xs font-semibold';
+  t.style.borderColor=color+'55'; t.style.color=color; t.textContent=txt;
+  document.getElementById('toasts').appendChild(t);
+  setTimeout(()=>{t.style.transition='all .4s';t.style.opacity=0;t.style.transform='translateX(20px)';setTimeout(()=>t.remove(),400);},2600);
+}
+
+/* wrap go() with extra effects */
+const __go = go;
+go = function(key){
+  __go(key);
+  renderMobileNav();
+  document.getElementById('sidebar')?.classList.remove('mobileopen');
+  requestAnimationFrame(()=>{ enhanceView(); });
+};
+const __toggleSidebar = toggleSidebar;
+toggleSidebar = function(){
+  const sb=document.getElementById('sidebar');
+  if(innerWidth<768){ sb.classList.toggle('mobileopen'); sb.classList.remove('hidden'); }
+  else { sb.classList.toggle('hidden'); }
+};
+
+/* reveal-on-scroll + tilt + counters + ripples */
+let io;
+function enhanceView(){
+  const root=document.getElementById('view'); if(!root) return;
+  const cards=root.querySelectorAll('.glass');
+  io?.disconnect();
+  io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target);} }),{rootMargin:'0px 0px -40px 0px'});
+  cards.forEach((c,i)=>{ c.classList.add('reveal'); c.style.transitionDelay=Math.min(i*35,320)+'ms'; io.observe(c); });
+
+  // pointer tilt on KPI-style cards
+  root.querySelectorAll('.lift').forEach(c=>{
+    c.classList.add('tilt');
+    c.onpointermove=e=>{ if(innerWidth<900) return; const r=c.getBoundingClientRect();
+      const x=(e.clientX-r.left)/r.width-.5, y=(e.clientY-r.top)/r.height-.5;
+      c.style.transform=`translateY(-5px) rotateX(${(-y*5).toFixed(2)}deg) rotateY(${(x*6).toFixed(2)}deg) scale(1.012)`; };
+    c.onpointerleave=()=>{ c.style.transform=''; };
+  });
+
+  // count-up on numeric headline text
+  root.querySelectorAll('.font-display.text-3xl').forEach(nEl=>{
+    if(nEl.querySelector('span,b,i')) return;
+    const raw=nEl.textContent.replace(/,/g,''); const m=raw.match(/^([\d.]+)/); if(!m) return;
+    const target=parseFloat(m[1]); if(!isFinite(target)) return;
+    const suffix=nEl.innerHTML.replace(/^[\d,.]+/,''); const dec=(m[1].split('.')[1]||'').length;
+    let t0=null; const dur=900;
+    const step=ts=>{ t0??=ts; const p=Math.min(1,(ts-t0)/dur); const v=target*(1-Math.pow(1-p,3));
+      nEl.innerHTML=(dec?v.toFixed(dec):Math.round(v).toLocaleString())+suffix; if(p<1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+document.addEventListener('pointerdown', e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const r=b.getBoundingClientRect(); const s=document.createElement('span');
+  s.className='ripple'; s.style.width=s.style.height='14px';
+  s.style.left=(e.clientX-r.left-7)+'px'; s.style.top=(e.clientY-r.top-7)+'px';
+  if(getComputedStyle(b).position==='static') b.style.position='relative';
+  b.style.overflow='hidden'; b.appendChild(s); setTimeout(()=>s.remove(),620);
+});
+addEventListener('pointermove', e=>{ const cg=document.getElementById('cg'); cg.style.opacity=.9; cg.style.transform=`translate(${e.clientX}px,${e.clientY}px) translate(-50%,-50%)`; }, {passive:true});
+
+/* keyboard shortcuts 1-8 */
+addEventListener('keydown', e=>{
+  if(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  const i=parseInt(e.key,10); if(i>=1&&i<=MODULES.length) go(MODULES[i-1][0]);
+});
+
+/* boot hooks */
+const __login = login;
+login = async function(role='admin'){ await __login(role); renderMobileNav(); enhanceView();
+  toastMsg('🟢 Connected · Hybrid engine warm','#34D399');
+  setTimeout(()=>toastMsg('⚡ Qdrant 96,430 vectors loaded','#22D3EE'),1400);
+  setTimeout(()=>toastMsg('🛡️ PII guardrails enabled','#A855F7'),2800); };
+addEventListener('resize',()=>{ if(innerWidth>=768) document.getElementById('sidebar')?.classList.remove('mobileopen','hidden'); });
+renderMobileNav();
+</script>
+
+
+<style>
+  body{letter-spacing:-.005em}
+  h1,h2,h3,.font-display{letter-spacing:-.03em}
+  /* film grain + vignette */
+  .grain{position:fixed;inset:0;z-index:-8;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation:grainmove 1.1s steps(4) infinite}
+  @keyframes grainmove{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-2%)}100%{transform:translate(0,0)}}
+  .vignette{position:fixed;inset:0;z-index:-7;pointer-events:none;background:radial-gradient(120% 80% at 50% 0%,transparent 40%,rgba(3,6,14,.75) 100%)}
+  #neural{position:fixed;inset:0;z-index:-10;pointer-events:none;opacity:.55}
+  /* beam sweep across top */
+  .beam{position:fixed;top:0;left:0;right:0;height:2px;z-index:41;pointer-events:none;overflow:hidden}
+  .beam::after{content:'';position:absolute;top:0;left:-40%;width:40%;height:100%;
+    background:linear-gradient(90deg,transparent,#22D3EE,#A855F7,transparent);filter:blur(1px);animation:beamrun 5.5s cubic-bezier(.6,0,.4,1) infinite}
+  @keyframes beamrun{0%{left:-40%}60%,100%{left:110%}}
+  /* premium glass borders + hover sheen */
+  .glass::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:radial-gradient(600px circle at var(--mx,50%) var(--my,0%),rgba(34,211,238,.10),transparent 42%);opacity:0;transition:opacity .4s}
+  .glass:hover::after{opacity:1}
+  /* section header glyph */
+  .kicker{display:inline-flex;align-items:center;gap:.5rem;padding:.35rem .75rem;border-radius:9999px;
+    border:1px solid rgba(148,163,184,.22);background:rgba(148,163,184,.08);font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#94A3B8}
+  .grad-text{background-image:linear-gradient(92deg,#67E8F9,#C084FC 40%,#6EE7B7 75%,#FCD34D);background-size:220% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:gradslide 9s ease infinite}
+  @keyframes gradslide{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+  .divider{height:1px;background:linear-gradient(90deg,transparent,rgba(34,211,238,.5),rgba(168,85,247,.5),transparent)}
+  /* nav polish */
+  #nav button{position:relative;overflow:hidden}
+  #nav button::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(34,211,238,.12),transparent);transform:translateX(-100%)}
+  #nav button:hover::after{animation:shimmer 1.1s}
+  ::selection{background:rgba(168,85,247,.4);color:#fff}
+  input[type=range]{height:6px;border-radius:9999px;background:linear-gradient(90deg,#22D3EE,#8B5CF6);appearance:none}
+  input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border-radius:50%;background:#0F172A;border:2px solid #22D3EE;box-shadow:0 0 14px #22D3EE;cursor:pointer;transition:transform .2s}
+  input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.18)}
+  @media (max-width:640px){ .font-display.text-3xl{font-size:1.6rem} }
+</style>
+<canvas id="neural"></canvas>
+<div class="grain"></div>
+<div class="vignette"></div>
+<div class="beam"></div>
+<script>
+/* neural constellation background — throttled, DPR-capped, pauses when hidden */
+(function(){
+  const cv=document.getElementById('neural'), ctx=cv.getContext('2d',{alpha:true});
+  let W=0,H=0,nodes=[],dpr=Math.min(devicePixelRatio||1,1.5),mx=-999,my=-999,raf=0,last=0;
+  const COLORS=['#22D3EE','#A855F7','#34D399','#F59E0B'];
+  function size(){ W=cv.width=innerWidth*dpr; H=cv.height=innerHeight*dpr; cv.style.width=innerWidth+'px'; cv.style.height=innerHeight+'px';
+    const count = innerWidth<768?34:innerWidth<1400?58:80;
+    nodes=Array.from({length:count},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.22*dpr,vy:(Math.random()-.5)*.22*dpr,r:(Math.random()*1.6+.6)*dpr,c:COLORS[(Math.random()*4)|0],ph:Math.random()*6.28}));
+  }
+  size(); addEventListener('resize',()=>{clearTimeout(cv._t);cv._t=setTimeout(size,180)});
+  addEventListener('pointermove',e=>{mx=e.clientX*dpr;my=e.clientY*dpr},{passive:true});
+  const LINK=(innerWidth<768?110:150);
+  function frame(ts){
+    raf=requestAnimationFrame(frame);
+    if(document.hidden || ts-last<32) return; last=ts;
+    ctx.clearRect(0,0,W,H);
+    for(let i=0;i<nodes.length;i++){
+      const p=nodes[i]; p.x+=p.vx; p.y+=p.vy; p.ph+=.02;
+      if(p.x<0||p.x>W)p.vx*=-1; if(p.y<0||p.y>H)p.vy*=-1;
+      const dm=Math.hypot(p.x-mx,p.y-my);
+      if(dm<180*dpr){ p.x-=(mx-p.x)*0.0035; p.y-=(my-p.y)*0.0035; }
+      for(let j=i+1;j<nodes.length;j++){
+        const q=nodes[j], d=Math.hypot(p.x-q.x,p.y-q.y);
+        if(d<LINK*dpr){ ctx.beginPath(); ctx.moveTo(p.x,p.y); ctx.lineTo(q.x,q.y);
+          ctx.strokeStyle='rgba(103,232,249,'+(1-d/(LINK*dpr))*0.10+')'; ctx.lineWidth=.7*dpr; ctx.stroke(); }
+      }
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r*(1+Math.sin(p.ph)*.25),0,6.283);
+      ctx.fillStyle=p.c; ctx.globalAlpha=.55; ctx.shadowBlur=10*dpr; ctx.shadowColor=p.c; ctx.fill();
+      ctx.globalAlpha=1; ctx.shadowBlur=0;
+    }
+  }
+  raf=requestAnimationFrame(frame);
+})();
+/* pointer-follow sheen on glass cards */
+addEventListener('pointermove',e=>{
+  const c=e.target.closest?.('.glass'); if(!c) return;
+  const r=c.getBoundingClientRect();
+  c.style.setProperty('--mx',(e.clientX-r.left)+'px');
+  c.style.setProperty('--my',(e.clientY-r.top)+'px');
+},{passive:true});
+</script>
+
+</body>
+</html>
